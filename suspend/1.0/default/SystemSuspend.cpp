@@ -37,6 +37,11 @@ using ::aidl::android::system::suspend::IWakeLock;
 using ::aidl::android::system::suspend::WakeLockType;
 using ::android::base::Error;
 using ::android::base::ReadFdToString;
+//----rk-code----
+#ifdef RK_EBOOK
+using ::android::base::ReadFileToString;
+#endif
+//---------------
 using ::android::base::WriteStringToFd;
 using ::std::string;
 
@@ -62,6 +67,17 @@ static constexpr char kUnknownWakeup[] = "unknown";
 // in rootdir/init.zygote32.rc, rootdir/init.zygote64.rc, and
 // rootdir/init.zygote64_32.rc
 static constexpr char kZygoteKernelWakelock[] = "zygote_kwl";
+
+//----rk-code----
+#ifdef RK_EBOOK
+static const char kDeepMemsleep[] = "deep";
+static const char kUltraMemsleep[] = "ultra";
+static constexpr char mkSysWifiState[] = "/sys/class/net/wlan0/carrier";
+static constexpr char mkSysBtState[] = "/sys/class/rfkill/rfkill0/state";
+static constexpr char kAcOnlineState[] = "/sys/class/power_supply/ac/online";
+static constexpr char kSysPowerMemsleep[] = "/sys/power/mem_sleep";
+#endif
+//---------------
 
 // This function assumes that data in fd is small enough that it can be read in one go.
 // We use this function instead of the ones available in libbase because it doesn't block
@@ -165,6 +181,17 @@ SystemSuspend::SystemSuspend(unique_fd wakeupCountFd, unique_fd stateFd, unique_
     if (mWakeUnlockFd < 0) {
         PLOG(ERROR) << "error opening " << kSysPowerWakeUnlock;
     }
+
+//----rk-code----
+#ifdef RK_EBOOK
+    if (mMemsleepFd < 0) {
+        mMemsleepFd.reset(TEMP_FAILURE_RETRY(open(kSysPowerMemsleep, O_CLOEXEC | O_RDWR)));
+        if (mMemsleepFd < 0) {
+            PLOG(ERROR) << "error opening " << kSysPowerMemsleep;
+        }
+    }
+#endif
+//---------------
 }
 
 bool SystemSuspend::enableAutosuspend(const sp<IBinder>& token) {
@@ -246,7 +273,37 @@ bool SystemSuspend::forceSuspend() {
     //  returns from suspend, the wakelocks and SuspendCounter will not have
     //  changed.
     auto autosuspendLock = std::unique_lock(mAutosuspendLock);
-    bool success = WriteStringToFd(kSleepState, mStateFd);
+    bool success;
+//----rk-code----
+#ifdef RK_EBOOK
+    string btState;
+    ReadFileToString(mkSysBtState, &btState, 0);
+    string wifiState;;
+    ReadFileToString(mkSysWifiState, &wifiState, 0);
+    string aconlineState;
+    ReadFileToString(kAcOnlineState, &aconlineState, 0);
+    wifiState = android::base::Trim(wifiState);
+    btState = android::base::Trim(btState);
+    aconlineState = android::base::Trim(aconlineState);
+
+    if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0") {
+        LOG(ERROR) << "forceSuspend: is deep btState: " << btState << " wifiState: " << wifiState
+            << " aconlineState: " << aconlineState;
+        success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
+    } else {
+        LOG(ERROR) << "forceSuspend: is ultra btState: " << btState << " wifiState: " << wifiState
+            << " aconlineState: " << aconlineState;
+        success = WriteStringToFd(kUltraMemsleep, mMemsleepFd);
+    }
+
+    if (!success) {
+        PLOG(VERBOSE) << "error writing to /sys/power/mem_sleep for forceSuspend";
+    }
+
+    LOG(ERROR) << "forceSuspend: set Mem to /sys/power/state ";
+#endif
+//---------------
+    success = WriteStringToFd(kSleepState, mStateFd);
     autosuspendLock.unlock();
 
     if (!success) {
@@ -369,6 +426,35 @@ void SystemSuspend::initAutosuspendLocked() {
                     PLOG(VERBOSE) << "error writing to /sys/power/wakeup_count";
                     continue;
                 }
+//----rk-code----
+#ifdef RK_EBOOK
+                string btState;
+                ReadFileToString(mkSysBtState, &btState, 0);
+                string wifiState;
+                ReadFileToString(mkSysWifiState, &wifiState, 0);
+                string aconlineState;
+                ReadFileToString(kAcOnlineState, &aconlineState, 0);
+                wifiState = android::base::Trim(wifiState);
+                btState = android::base::Trim(btState);
+                aconlineState = android::base::Trim(aconlineState);
+
+                if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0") {
+                    LOG(ERROR) << "AutoSuspend: is deep btState: " << btState << " wifiState: " << wifiState
+                        << " aconlineState: " << aconlineState;
+                    success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
+                } else {
+                    LOG(ERROR) << "AutoSuspend: is ultra btState: " << btState << " wifiState: " << wifiState
+                        << " aconlineState: " << aconlineState;
+                    success = WriteStringToFd(kUltraMemsleep, mMemsleepFd);
+                }
+
+                if (!success) {
+                    PLOG(VERBOSE) << "error writing to /sys/power/mem_sleep";
+                }
+
+                LOG(ERROR) << "AutoSuspend: set Mem to /sys/power/state";
+#endif
+//---------------
                 success = WriteStringToFd(kSleepState, mStateFd);
                 shouldSleep = true;
 

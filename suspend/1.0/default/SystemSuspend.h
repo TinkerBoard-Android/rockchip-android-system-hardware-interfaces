@@ -122,6 +122,11 @@ class SystemSuspend : public RefBase {
 
     unique_fd mWakeupCountFd;
     unique_fd mStateFd;
+    //----rk-code----
+#ifdef RK_EBOOK
+    unique_fd mMemsleepFd = (unique_fd)-1;
+#endif
+    //---------------
 
     unique_fd mSuspendStatsFd;
     unique_fd mSuspendTimeFd;

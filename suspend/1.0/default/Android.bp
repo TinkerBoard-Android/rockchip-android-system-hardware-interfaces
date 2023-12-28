@@ -16,6 +16,28 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+//----rk-code----
+soong_config_module_type {
+    name: "rk_ebook_hardware_soong_cc_defaults",
+    module_type: "cc_defaults",
+    config_namespace: "rk_ebook_hardware",
+    bool_variables: ["rk_ebook_hardware_en"],
+    properties: ["cflags"],
+}
+
+rk_ebook_hardware_soong_cc_defaults {
+    name: "rk_ebook_hardware_cc_defaults",
+
+    soong_config_variables: {
+        rk_ebook_hardware_en: {
+            cflags: [
+                "-DRK_EBOOK",
+            ],
+        },
+    },
+}
+//---------------
+
 cc_defaults {
     name: "system_suspend_defaults",
     shared_libs: [
@@ -48,6 +70,9 @@ cc_binary {
     defaults: [
         "system_suspend_defaults",
         "system_suspend_stats_defaults",
+        //----rk-code----
+        "rk_ebook_hardware_cc_defaults"
+        //---------------
     ],
     init_rc: ["android.system.suspend-service.rc"],
     vintf_fragments: ["android.system.suspend-service.xml"],

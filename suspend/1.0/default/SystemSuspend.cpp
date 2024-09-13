@@ -22,6 +22,7 @@
 #include <android-base/logging.h>
 #include <android-base/stringprintf.h>
 #include <android-base/strings.h>
+#include <android-base/properties.h>
 #include <android/binder_manager.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -285,10 +286,11 @@ bool SystemSuspend::forceSuspend() {
     wifiState = android::base::Trim(wifiState);
     btState = android::base::Trim(btState);
     aconlineState = android::base::Trim(aconlineState);
+    bool noultra = android::base::GetProperty("persist.ebook.noultra", "false") == "true";
 
-    if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0") {
+    if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
         LOG(ERROR) << "forceSuspend: is deep btState: " << btState << " wifiState: " << wifiState
-            << " aconlineState: " << aconlineState;
+            << " aconlineState: " << aconlineState << "persist.ebook.noultra " << noultra;
         success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
     } else {
         LOG(ERROR) << "forceSuspend: is ultra btState: " << btState << " wifiState: " << wifiState
@@ -437,10 +439,11 @@ void SystemSuspend::initAutosuspendLocked() {
                 wifiState = android::base::Trim(wifiState);
                 btState = android::base::Trim(btState);
                 aconlineState = android::base::Trim(aconlineState);
+                bool noultra = android::base::GetProperty("persist.ebook.noultra", "false") == "true";
 
-                if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0") {
+                if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
                     LOG(ERROR) << "AutoSuspend: is deep btState: " << btState << " wifiState: " << wifiState
-                        << " aconlineState: " << aconlineState;
+                        << " aconlineState: " << aconlineState << "persist.ebook.noultra " << noultra;
                     success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
                 } else {
                     LOG(ERROR) << "AutoSuspend: is ultra btState: " << btState << " wifiState: " << wifiState

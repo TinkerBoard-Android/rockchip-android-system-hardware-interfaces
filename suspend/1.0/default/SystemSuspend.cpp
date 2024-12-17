@@ -74,7 +74,6 @@ static constexpr char kZygoteKernelWakelock[] = "zygote_kwl";
 static const char kDeepMemsleep[] = "deep";
 static const char kUltraMemsleep[] = "ultra";
 static constexpr char mkSysWifiState[] = "/sys/class/net/wlan0/carrier";
-static constexpr char mkSysBtState[] = "/sys/class/rfkill/rfkill0/state";
 static constexpr char kAcOnlineState[] = "/sys/class/power_supply/ac/online";
 static constexpr char kSysPowerMemsleep[] = "/sys/power/mem_sleep";
 #endif
@@ -277,18 +276,16 @@ bool SystemSuspend::forceSuspend() {
     bool success;
 //----rk-code----
 #ifdef RK_EBOOK
-    string btState;
-    ReadFileToString(mkSysBtState, &btState, 0);
     string wifiState;;
     ReadFileToString(mkSysWifiState, &wifiState, 0);
     string aconlineState;
     ReadFileToString(kAcOnlineState, &aconlineState, 0);
     wifiState = android::base::Trim(wifiState);
-    btState = android::base::Trim(btState);
     aconlineState = android::base::Trim(aconlineState);
     bool noultra = android::base::GetProperty("persist.ebook.noultra", "false") == "true";
+    bool btState = android::base::GetProperty("persist.bluetooth.profile.state", "0") == "1";
 
-    if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
+    if (btState || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
         LOG(ERROR) << "forceSuspend: is deep btState: " << btState << " wifiState: " << wifiState
             << " aconlineState: " << aconlineState << "persist.ebook.noultra " << noultra;
         success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
@@ -430,19 +427,17 @@ void SystemSuspend::initAutosuspendLocked() {
                 }
 //----rk-code----
 #ifdef RK_EBOOK
-                string btState;
-                ReadFileToString(mkSysBtState, &btState, 0);
                 string wifiState;
                 ReadFileToString(mkSysWifiState, &wifiState, 0);
                 string aconlineState;
                 ReadFileToString(kAcOnlineState, &aconlineState, 0);
                 wifiState = android::base::Trim(wifiState);
-                btState = android::base::Trim(btState);
                 aconlineState = android::base::Trim(aconlineState);
                 bool noultra = android::base::GetProperty("persist.ebook.noultra", "false") == "true";
+		bool btState = android::base::GetProperty("persist.bluetooth.profile.state", "0") == "1";
 
-                if (btState=="1" || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
-                    LOG(ERROR) << "AutoSuspend: is deep btState: " << btState << " wifiState: " << wifiState
+                if (btState || wifiState=="1" || aconlineState=="1" || wifiState=="0" || noultra) {
+                    LOG(ERROR) << "AutoSuspend: is deep new btState: " << btState << " wifiState: " << wifiState
                         << " aconlineState: " << aconlineState << "persist.ebook.noultra " << noultra;
                     success = WriteStringToFd(kDeepMemsleep, mMemsleepFd);
                 } else {
